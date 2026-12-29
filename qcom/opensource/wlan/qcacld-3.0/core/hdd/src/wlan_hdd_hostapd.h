@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2013-2021 The Linux Foundation. All rights reserved.
- * Copyright (c) 2022, 2025 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -35,6 +35,17 @@
 #include <wlan_hdd_main.h>
 
 /* Preprocessor definitions and constants */
+
+#ifdef OPLUS_FEATURE_SOFTAP_DCS_SWITCH
+//Add for softap connect fail monitor
+void hostapdConnUeventInit(void);
+void hostapdConnUeventDeinit(void);
+void hostapdConnSendUevent(char *envp[]);
+void hostapd_driver_send_uevent(struct hdd_adapter *sta_adapter,
+                                uint32_t reasoncode,
+                                uint8_t *macaddr,
+                                eSapDisassocReason reason);
+#endif /* OPLUS_FEATURE_SOFTAP_DCS_SWITCH */
 
 struct hdd_adapter *hdd_wlan_create_ap_dev(struct hdd_context *hdd_ctx,
 				      tSirMacAddr macAddr,
@@ -326,15 +337,11 @@ int wlan_hdd_cfg80211_stop_ap(struct wiphy *wiphy,
 int wlan_hdd_cfg80211_start_ap(struct wiphy *wiphy,
 			       struct net_device *dev,
 			       struct cfg80211_ap_settings *params);
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0)
-int wlan_hdd_cfg80211_change_beacon(struct wiphy *wiphy,
-				    struct net_device *dev,
-				    struct cfg80211_ap_update *params);
-#else
+
 int wlan_hdd_cfg80211_change_beacon(struct wiphy *wiphy,
 				    struct net_device *dev,
 				    struct cfg80211_beacon_data *params);
-#endif
+
 /**
  * hdd_is_peer_associated - is peer connected to softap
  * @adapter: pointer to softap adapter

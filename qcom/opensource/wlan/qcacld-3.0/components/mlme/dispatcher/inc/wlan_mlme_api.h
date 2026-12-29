@@ -1125,21 +1125,6 @@ QDF_STATUS wlan_mlme_set_primary_interface(struct wlan_objmgr_psoc *psoc,
 QDF_STATUS wlan_mlme_set_default_primary_iface(struct wlan_objmgr_psoc *psoc);
 
 /**
- * wlan_mlme_peer_get_assoc_rsp_ies() - Get the assoc response IEs of peer
- * @peer: WLAN peer objmgr
- * @ie_buf: Pointer to IE buffer
- * @ie_len: Length of the IE buffer
- *
- * Get the pointer to assoc response IEs of the peer from MLME
- * and length of the IE buffer.
- *
- * Return: QDF_STATUS
- */
-QDF_STATUS wlan_mlme_peer_get_assoc_rsp_ies(struct wlan_objmgr_peer *peer,
-					    const uint8_t **ie_buf,
-					    size_t *ie_len);
-
-/**
  * wlan_mlme_get_mcc_duty_cycle_percentage() - Get primary STA iface duty
  * cycle percentage
  * @psoc: pointer to psoc object
@@ -3611,54 +3596,4 @@ wlan_mlme_get_ch_width_from_phymode(enum wlan_phymode phy_mode);
  */
 enum phy_ch_width
 wlan_mlme_get_peer_ch_width(struct wlan_objmgr_psoc *psoc, uint8_t *mac);
-
-/**
- * wlan_mlme_is_vendor_roam_score_algo_set() - Get vendor roam score algo
- * @psoc: Psoc pointer
- *
- * Return: True if vendor roam score algo INI is set else return false
- */
-bool
-wlan_mlme_is_vendor_roam_score_algo_set(struct wlan_objmgr_psoc *psoc);
-
-/**
- * wlan_mlme_set_keepalive_period() - Save keep alive period
- * @vdev: VDEV object
- * @keep_alive_period: Keep alive period
- *
- * Return: None
- */
-void wlan_mlme_set_keepalive_period(struct wlan_objmgr_vdev *vdev,
-				    uint16_t keep_alive_period);
-
-/**
- * wlan_mlme_get_keepalive_period() - Get keep alive period
- * @vdev: VDEV object
- *
- * Return: Keep alive period.
- */
-uint16_t wlan_mlme_get_keepalive_period(struct wlan_objmgr_vdev *vdev);
-
-/**
- * wlan_mlme_reset_sta_keepalive_period() - Reset keep alive period to default
- * cfg whether it is set by userspace or via assoc rsp
- * @psoc: pointer to psoc object
- * @vdev: VDEV object
- *
- * Return: None
- */
-void wlan_mlme_reset_sta_keepalive_period(struct wlan_objmgr_psoc *psoc,
-					  struct wlan_objmgr_vdev *vdev);
-
-/**
- * wlan_mlme_get_sta_keep_alive_period() - get keep alive period
- * @psoc: pointer to psoc object
- * @keep_alive_period: keep alive period
- *
- * Return: QDF STATUS
- */
-QDF_STATUS
-wlan_mlme_get_sta_keep_alive_period(struct wlan_objmgr_psoc *psoc,
-				    uint32_t *keep_alive_period);
-
 #endif /* _WLAN_MLME_API_H_ */

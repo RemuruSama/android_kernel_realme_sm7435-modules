@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2020-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2021-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2021-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
@@ -29,7 +29,6 @@
 #include "wlan_mlme_main.h"
 #include "wlan_mlme_api.h"
 #include "wlan_reg_ucfg_api.h"
-#include "wlan_cm_tgt_if_tx_api.h"
 
 #if defined(WLAN_FEATURE_HOST_ROAM) || defined(WLAN_FEATURE_ROAM_OFFLOAD)
 /**
@@ -1150,29 +1149,6 @@ wlan_cm_roam_set_full_scan_6ghz_on_disc(struct wlan_objmgr_psoc *psoc,
  * 0 - Include all the supported 6 GHz channels by default
  */
 uint8_t wlan_cm_roam_get_full_scan_6ghz_on_disc(struct wlan_objmgr_psoc *psoc);
-
-/**
- * wlan_cm_set_roam_scan_high_rssi_offset() - Set the delta change in high RSSI
- * at which roam scan is triggered in 2.4/5 GHz.
- * @psoc: PSOC pointer
- * @roam_high_rssi_delta: Set the High RSSI delta for roam scan trigger
- * * 1-16 - Set an offset value in this range
- * * 0    - Disable
- *
- * Return: none
- */
-void
-wlan_cm_set_roam_scan_high_rssi_offset(struct wlan_objmgr_psoc *psoc,
-				       uint8_t roam_high_rssi_delta);
-
-/**
- * wlan_cm_get_roam_scan_high_rssi_offset() - Get the delta change in high RSSI
- * at which roam scan is triggered in 2.4/5 GHz.
- * @psoc: PSOC pointer
- *
- * Return: High RSSI delta for roam scan trigger
- */
-uint8_t wlan_cm_get_roam_scan_high_rssi_offset(struct wlan_objmgr_psoc *psoc);
 #else
 static inline
 void wlan_cm_roam_activate_pcl_per_vdev(struct wlan_objmgr_psoc *psoc,
@@ -1361,12 +1337,6 @@ wlan_cm_get_exclude_rm_partial_scan_freq(struct wlan_objmgr_psoc *psoc)
 
 static inline uint8_t
 wlan_cm_roam_get_full_scan_6ghz_on_disc(struct wlan_objmgr_psoc *psoc)
-{
-	return 0;
-}
-
-static inline uint8_t
-wlan_cm_get_roam_scan_high_rssi_offset(struct wlan_objmgr_psoc *psoc)
 {
 	return 0;
 }
@@ -1678,32 +1648,4 @@ bool wlan_cm_same_band_sta_allowed(struct wlan_objmgr_psoc *psoc);
  * Return: qdf_status
  */
 QDF_STATUS cm_cleanup_mlo_link(struct wlan_objmgr_vdev *vdev);
-
-/**
- * wlan_is_roaming_enabled() - Check if Roaming is enabled
- *
- * @pdev: pointer to pdev object
- * @vdev_id : Vdev id
- *
- * Check if the ROAM enable vdev param (WMI_VDEV_PARAM_ROAM_FW_OFFLOAD)
- * is sent to firmware or not.
- *
- * Return: True if RSO state is not DEINIT, which indicates that vdev param
- * WMI_VDEV_PARAM_ROAM_FW_OFFLOAD is sent to firmware.
- */
-bool wlan_is_roaming_enabled(struct wlan_objmgr_pdev *pdev, uint8_t vdev_id);
-
-/**
- * wlan_is_rso_enabled() - Check if RSO state is enabled
- *
- * @pdev: pointer to pdev object
- * @vdev_id : Vdev id
- *
- * Check if the ROAM SCAN OFFLOAD enable is sent to firmware. Host driver tracks
- * this through RSO state machine and the states can be WLAN_ROAM_RSO_ENABLED/
- * WLAN_ROAMING_IN_PROG/WLAN_ROAM_SYNCH_IN_PROG/WLAN_MLO_ROAM_SYNCH_IN_PROG.
- *
- * Return: True if RSO state is any of the above mentioned states.
- */
-bool wlan_is_rso_enabled(struct wlan_objmgr_pdev *pdev, uint8_t vdev_id);
 #endif  /* WLAN_CM_ROAM_API_H__ */

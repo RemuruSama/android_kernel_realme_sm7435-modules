@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2012-2021 The Linux Foundation. All rights reserved.
- * Copyright (c) 2021-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2021-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -54,18 +54,12 @@
 #include "dot11f.h"
 #include "wlan_p2p_cfg_api.h"
 #include "son_api.h"
-#include "wlan_p2p_api.h"
 
 #define SA_QUERY_REQ_MIN_LEN \
 (DOT11F_FF_CATEGORY_LEN + DOT11F_FF_ACTION_LEN + DOT11F_FF_TRANSACTIONID_LEN)
 #define SA_QUERY_RESP_MIN_LEN \
 (DOT11F_FF_CATEGORY_LEN + DOT11F_FF_ACTION_LEN + DOT11F_FF_TRANSACTIONID_LEN)
 #define SA_QUERY_IE_OFFSET (4)
-
-#define MIN_OCI_IE_LEN 6
-#define OCI_IE_OUI_SIZE 1
-#define OCI_IE_OP_CLS_OFFSET 3
-#define ELE_ID_EXT_LEN 1
 
 static last_processed_msg rrm_link_action_frm;
 
@@ -1223,19 +1217,13 @@ static bool
 lim_check_oci_match(struct mac_context *mac, struct pe_session *pe_session,
 		    uint8_t *ie, uint8_t *peer, uint32_t ie_len)
 {
-	const uint8_t *oci_ie, ext_id_param = WLAN_EXTN_ELEMID_OCI;
-	tDot11fIEoci self_oci, peer_oci = {0};
-	uint32_t status = DOT11F_PARSE_SUCCESS;
+	const uint8_t *oci_ie;
+	tDot11fIEoci self_oci, *peer_oci;
 
 	if (!lim_is_self_and_peer_ocv_capable(mac, peer, pe_session))
 		return true;
 
-	if (ie_len < MIN_OCI_IE_LEN)
-		return false;
-
-	oci_ie = wlan_get_ext_ie_ptr_from_ext_id(&ext_id_param,
-						 OCI_IE_OUI_SIZE,
-						 ie, ie_len);
+	oci_ie = wlan_get_ie_ptr_from_eid(DOT11F_EID_OCI, ie, ie_len);
 	if (!oci_ie) {
 		pe_err("OCV not found OCI in SA Query frame!");
 		return false;
@@ -1249,33 +1237,19 @@ lim_check_oci_match(struct mac_context *mac, struct pe_session *pe_session,
 	 * Primary channel      : 1 byte
 	 * Freq_seg_1_ch_num    : 1 byte
 	 */
-
-	if (oci_ie[SIR_MAC_IE_LEN_OFFSET] <
-	    MIN_OCI_IE_LEN - sizeof(struct ie_header)) {
-		pe_err("OCI len %d is incorrect",
-		       oci_ie[SIR_MAC_IE_LEN_OFFSET]);
-		return false;
-	}
-
-	status = dot11f_unpack_ie_oci(mac,
-				      (uint8_t *)&oci_ie[OCI_IE_OP_CLS_OFFSET],
-				      oci_ie[SIR_MAC_IE_LEN_OFFSET] -
-				      ELE_ID_EXT_LEN,
-				      &peer_oci, false);
-	if (!DOT11F_SUCCEEDED(status) || !peer_oci.present)
-		return false;
+	peer_oci = (tDot11fIEoci *)&oci_ie[2];
 	lim_fill_oci_params(mac, pe_session, &self_oci);
 
-	if ((self_oci.op_class != peer_oci.op_class) ||
-	    (self_oci.prim_ch_num != peer_oci.prim_ch_num) ||
-	    (self_oci.freq_seg_1_ch_num != peer_oci.freq_seg_1_ch_num)) {
+	if ((self_oci.op_class != peer_oci->op_class) ||
+	    (self_oci.prim_ch_num != peer_oci->prim_ch_num) ||
+	    (self_oci.freq_seg_1_ch_num != peer_oci->freq_seg_1_ch_num)) {
 		pe_err("OCI mismatch,self %d %d %d, peer %d %d %d",
 		       self_oci.op_class,
 		       self_oci.prim_ch_num,
 		       self_oci.freq_seg_1_ch_num,
-		       peer_oci.op_class,
-		       peer_oci.prim_ch_num,
-		       peer_oci.freq_seg_1_ch_num);
+		       peer_oci->op_class,
+		       peer_oci->prim_ch_num,
+		       peer_oci->freq_seg_1_ch_num);
 		return false;
 	}
 
@@ -1621,7 +1595,7 @@ static void lim_process_addba_req(struct mac_context *mac_ctx, uint8_t *rx_pkt_i
 			session,
 			addba_req->addba_extn_element.present,
 			addba_req->addba_param_set.amsdu_supp,
-			mac_hdr->fc.wep, buff_size, mac_hdr->bssId);
+			mac_hdr->fc.wep, buff_size);
 		if (qdf_status != QDF_STATUS_SUCCESS) {
 			pe_err("Failed to send addba response frame");
 			cdp_addba_resp_tx_completion(
@@ -2156,6 +2130,7 @@ void lim_process_action_frame_no_session(struct mac_context *mac, uint8_t *pBd)
 	tpSirMacMgmtHdr mac_hdr = WMA_GET_RX_MAC_HEADER(pBd);
 	uint32_t frame_len = WMA_GET_RX_PAYLOAD_LEN(pBd);
 	uint8_t *pBody = WMA_GET_RX_MPDU_DATA(pBd);
+	uint8_t dpp_oui[] = { 0x50, 0x6F, 0x9A, 0x1A };
 	tpSirMacActionFrameHdr action_hdr = (tpSirMacActionFrameHdr) pBody;
 	tpSirMacVendorSpecificPublicActionFrameHdr vendor_specific;
 
@@ -2180,19 +2155,17 @@ void lim_process_action_frame_no_session(struct mac_context *mac, uint8_t *pBd)
 					 frame_len);
 				return;
 			}
-
-			pe_debug("Unhandled public action frame (Vendor specific) OUI: %x %x %x %x",
-				 vendor_specific->Oui[0],
-				 vendor_specific->Oui[1],
-				 vendor_specific->Oui[2],
-				 vendor_specific->Oui[3]);
-
-			/* Drop P2P frames as they are handled by P2P module */
-			if (wlan_p2p_is_action_frame_of_p2p_type(
-						(uint8_t *)mac_hdr,
-						WMA_GET_RX_MPDU_LEN(pBd))) {
-				pe_debug("Drop P2P public action frame as already handled in p2p module");
-				return;
+			/*
+			 * Check if it is a DPP public action frame and fall
+			 * thru, else drop the frame.
+			 */
+			if (qdf_mem_cmp(vendor_specific->Oui, dpp_oui, 4)) {
+				pe_debug("Unhandled public action frame (Vendor specific) OUI: %x %x %x %x",
+					vendor_specific->Oui[0],
+					vendor_specific->Oui[1],
+					vendor_specific->Oui[2],
+					vendor_specific->Oui[3]);
+				break;
 			}
 			fallthrough;
 		case SIR_MAC_ACTION_GAS_INITIAL_REQUEST:

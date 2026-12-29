@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2011-2021 The Linux Foundation. All rights reserved.
- * Copyright (c) 2022-2023, 2025 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -266,7 +266,7 @@ ol_tx_send_nonstd(struct ol_txrx_pdev_t *pdev,
 
 static inline bool
 ol_tx_download_done_base(struct ol_txrx_pdev_t *pdev,
-			 QDF_STATUS status, qdf_nbuf_t msdu, uint16_t msdu_id)
+			 A_STATUS status, qdf_nbuf_t msdu, uint16_t msdu_id)
 {
 	struct ol_tx_desc_t *tx_desc;
 	bool is_frame_freed = false;
@@ -284,12 +284,11 @@ ol_tx_download_done_base(struct ol_txrx_pdev_t *pdev,
 			pdev->tx_mgmt_cb.download_cb;
 		if (download_cb) {
 			download_cb(pdev->tx_mgmt_cb.ctxt,
-				    tx_desc->netbuf,
-				    status != QDF_STATUS_SUCCESS);
+				    tx_desc->netbuf, status != A_OK);
 		}
 	}
 
-	if (status != QDF_STATUS_SUCCESS) {
+	if (status != A_OK) {
 		ol_tx_target_credit_incr(pdev, msdu);
 		ol_tx_desc_frame_free_nonstd(pdev, tx_desc,
 					     1 /* download err */);
@@ -312,7 +311,7 @@ ol_tx_download_done_base(struct ol_txrx_pdev_t *pdev,
 
 void
 ol_tx_download_done_ll(void *pdev,
-		       QDF_STATUS status, qdf_nbuf_t msdu, uint16_t msdu_id)
+		       A_STATUS status, qdf_nbuf_t msdu, uint16_t msdu_id)
 {
 	ol_tx_download_done_base((struct ol_txrx_pdev_t *)pdev, status, msdu,
 				 msdu_id);
@@ -320,7 +319,7 @@ ol_tx_download_done_ll(void *pdev,
 
 void
 ol_tx_download_done_hl_retain(void *txrx_pdev,
-			      QDF_STATUS status,
+			      A_STATUS status,
 			      qdf_nbuf_t msdu, uint16_t msdu_id)
 {
 	struct ol_txrx_pdev_t *pdev = txrx_pdev;
@@ -330,8 +329,7 @@ ol_tx_download_done_hl_retain(void *txrx_pdev,
 
 void
 ol_tx_download_done_hl_free(void *txrx_pdev,
-			    QDF_STATUS status,
-			    qdf_nbuf_t msdu, uint16_t msdu_id)
+			    A_STATUS status, qdf_nbuf_t msdu, uint16_t msdu_id)
 {
 	struct ol_txrx_pdev_t *pdev = txrx_pdev;
 	struct ol_tx_desc_t *tx_desc;
@@ -361,8 +359,7 @@ ol_tx_download_done_hl_free(void *txrx_pdev,
 	if ((tx_desc->pkt_type != OL_TX_FRM_NO_FREE) &&
 	    (tx_desc->pkt_type < OL_TXRX_MGMT_TYPE_BASE)) {
 		qdf_atomic_add(1, &pdev->tx_queue.rsrc_cnt);
-		ol_tx_desc_frame_free_nonstd(pdev, tx_desc,
-					     status != QDF_STATUS_SUCCESS);
+		ol_tx_desc_frame_free_nonstd(pdev, tx_desc, status != A_OK);
 	}
 }
 
@@ -832,14 +829,13 @@ struct htt_tx_compl_ind_append_tx_tsf64 *ol_tx_get_txtstamp64s(
 }
 
 static inline void ol_tx_timestamp(ol_txrx_pdev_handle pdev,
-				   enum htt_tx_status status,
 				   qdf_nbuf_t netbuf, u_int64_t ts)
 {
 	if (!netbuf)
 		return;
 
 	if (pdev->ol_tx_timestamp_cb)
-		pdev->ol_tx_timestamp_cb(status, netbuf, ts);
+		pdev->ol_tx_timestamp_cb(netbuf, ts);
 }
 #else
 static inline struct htt_tx_compl_ind_append_tx_tstamp *ol_tx_get_txtstamps(
@@ -858,11 +854,10 @@ struct htt_tx_compl_ind_append_tx_tsf64 *ol_tx_get_txtstamp64s(
 }
 
 static inline void ol_tx_timestamp(ol_txrx_pdev_handle pdev,
-				   enum htt_tx_status status,
 				   qdf_nbuf_t netbuf, u_int64_t ts)
 {
 }
-#endif /* WLAN_FEATURE_TSF_PLUS_SOCK_TS */
+#endif
 
 static void ol_tx_update_ack_count(struct ol_tx_desc_t *tx_desc,
 				   enum htt_tx_status status)
@@ -1047,9 +1042,7 @@ ol_tx_completion_handler(ol_txrx_pdev_handle pdev,
 	tid = HTT_TX_COMPL_IND_TID_GET(*msg_word);
 
 	ol_tx_delay_compute(pdev, status, desc_ids, num_msdus);
-	if (status == htt_tx_status_ok ||
-	    status == htt_tx_status_discard ||
-	    status == htt_tx_status_no_ack) {
+	if (status == htt_tx_status_ok) {
 		txtstamp_list = ol_tx_get_txtstamps(
 			msg_word_header, &msg_word_payload, num_msdus);
 		if (pdev->enable_tx_compl_tsf64)
@@ -1083,9 +1076,9 @@ ol_tx_completion_handler(ol_txrx_pdev_handle pdev,
 			(u_int64_t)txtstamp64_list[i].tx_tsf64_high << 32 |
 			txtstamp64_list[i].tx_tsf64_low;
 
-			ol_tx_timestamp(pdev, status, netbuf, tx_tsf64);
+			ol_tx_timestamp(pdev, netbuf, tx_tsf64);
 		} else if (txtstamp_list)
-			ol_tx_timestamp(pdev, status, netbuf,
+			ol_tx_timestamp(pdev, netbuf,
 					(u_int64_t)txtstamp_list->timestamp[i]
 					);
 
