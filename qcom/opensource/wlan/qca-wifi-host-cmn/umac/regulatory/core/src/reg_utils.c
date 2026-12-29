@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2014-2021 The Linux Foundation. All rights reserved.
- * Copyright (c) 2021-2025 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2021-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -40,7 +40,6 @@
 #include "wlan_cm_bss_score_param.h"
 #include "qdf_str.h"
 #include "wmi_unified_param.h"
-#include "wlan_mlme_api.h"
 
 #define DEFAULT_WORLD_REGDMN 0x60
 #define FCC3_FCCA 0x3A
@@ -378,62 +377,15 @@ QDF_STATUS reg_get_domain_from_country_code(v_REGDOMAIN_t *reg_domain_ptr,
 
 #ifdef CONFIG_REG_CLIENT
 #ifdef CONFIG_BAND_6GHZ
-/**
- * reg_check_if_6g_pwr_type_supp_for_chan() - Check if 6 GHz power type is
- *                                            supported for the channel
- * @pdev: Pointer to pdev
- * @pwr_type: 6 GHz power type
- * @chan_idx: Connection channel index
- *
- * Return: Return QDF_STATUS_SUCCESS if 6 GHz power type supported for
- *         the given channel, else return QDF_STATUS_E_FAILURE.
- */
-static
-QDF_STATUS reg_check_if_6g_pwr_type_supp_for_chan(
-						struct wlan_objmgr_pdev *pdev,
-						enum reg_6g_ap_type pwr_type,
-						enum channel_enum chan_idx)
-{
-	struct wlan_regulatory_pdev_priv_obj *pdev_priv_obj;
-	struct regulatory_channel *ch_info;
-	enum reg_6g_client_type client_type;
-	uint16_t ch_idx_6g;
-
-	pdev_priv_obj = reg_get_pdev_obj(pdev);
-	if (!pdev_priv_obj) {
-		reg_err("pdev priv obj null");
-		return QDF_STATUS_E_FAILURE;
-	}
-
-	ch_idx_6g = reg_convert_enum_to_6g_idx(chan_idx);
-	if (ch_idx_6g >= NUM_6GHZ_CHANNELS) {
-		reg_err("Invalid channel");
-		return QDF_STATUS_E_NOSUPPORT;
-	}
-
-	if (QDF_IS_STATUS_ERROR(reg_get_cur_6g_client_type(pdev, &client_type)))
-		return QDF_STATUS_E_FAILURE;
-
-	ch_info = &pdev_priv_obj->mas_chan_list_6g_client[pwr_type][client_type][ch_idx_6g];
-
-	if (reg_is_state_allowed(ch_info->state) &&
-	    !(ch_info->chan_flags & REGULATORY_CHAN_DISABLED))
-		return QDF_STATUS_SUCCESS;
-
-	reg_err_rl("6 GHz power type: %d not supported for client type AP: %d, 6g chan index: %d",
-		pwr_type, client_type, ch_idx_6g);
-	return QDF_STATUS_E_NOSUPPORT;
-}
-
 QDF_STATUS
-reg_get_best_6g_power_type(struct wlan_objmgr_psoc *psoc,
-			   struct wlan_objmgr_pdev *pdev,
-			   enum reg_6g_ap_type *pwr_type_6g,
-			   enum reg_6g_ap_type ap_pwr_type,
-			   uint32_t chan_freq)
+reg_get_6g_power_type_for_ctry(struct wlan_objmgr_psoc *psoc,
+			       struct wlan_objmgr_pdev *pdev,
+			       uint8_t *ap_ctry, uint8_t *sta_ctry,
+			       enum reg_6g_ap_type *pwr_type_6g,
+			       bool *ctry_code_match,
+			       enum reg_6g_ap_type ap_pwr_type)
 {
 	struct wlan_regulatory_pdev_priv_obj *pdev_priv_obj;
-	enum channel_enum chan_idx = reg_get_chan_enum_for_freq(chan_freq);
 
 	*pwr_type_6g = ap_pwr_type;
 	pdev_priv_obj = reg_get_pdev_obj(pdev);
@@ -442,85 +394,65 @@ reg_get_best_6g_power_type(struct wlan_objmgr_psoc *psoc,
 		return QDF_STATUS_E_FAILURE;
 	}
 
+	reg_debug("STA country: %c%c, AP country: %c%c, AP power type: %d",
+		  sta_ctry[0], sta_ctry[1], ap_ctry[0], ap_ctry[1],
+		  ap_pwr_type);
+
+	if (!qdf_mem_cmp(ap_ctry, sta_ctry, REG_ALPHA2_LEN)) {
+		*ctry_code_match = true;
+		if (ap_pwr_type == REG_VERY_LOW_POWER_AP) {
+			if (!pdev_priv_obj->reg_rules.num_of_6g_client_reg_rules[ap_pwr_type]) {
+				reg_err("VLP not supported, can't connect");
+				return QDF_STATUS_E_NOSUPPORT;
+			}
+		}
+		return QDF_STATUS_SUCCESS;
+	}
+
+	*ctry_code_match = false;
 	/*
-	 * If AP doesn't advertise 6 GHz power type or advertised invalid power
-	 * type, select VLP power type if VLP rules are present for the
-	 * connection channel, if not select LPI power type if LPI rules are
-	 * present for connection channel, otherwise don't connect.
+	 * If reg_info=0 not included, STA should operate in VLP mode.
+	 * If STA country doesn't support VLP, do not return if Wi-Fi
+	 * safe mode or RF test mode or enable relaxed connection policy,
+	 * rather STA should operate in LPI mode.
+	 * wlan_cm_get_check_6ghz_security API returns true if
+	 * neither Safe mode nor RF test mode are enabled.
+	 * wlan_cm_get_relaxed_6ghz_conn_policy API returns true if
+	 * enabled.
 	 */
-	if (ap_pwr_type < REG_INDOOR_AP ||
-	    ap_pwr_type >= REG_CURRENT_MAX_AP_TYPE) {
-		if (QDF_IS_STATUS_SUCCESS(
-			reg_check_if_6g_pwr_type_supp_for_chan(pdev,
-							REG_VERY_LOW_POWER_AP,
-							chan_idx))) {
-			reg_debug_rl("Invalid AP power type: %d , selected power type: %d",
-				     ap_pwr_type, REG_VERY_LOW_POWER_AP);
+	if (ap_pwr_type != REG_INDOOR_AP) {
+		if (wlan_reg_ctry_support_vlp(sta_ctry) &&
+		    wlan_reg_ctry_support_vlp(ap_ctry)) {
+			reg_debug("STA ctry doesn't match with AP ctry, switch to VLP");
 			*pwr_type_6g = REG_VERY_LOW_POWER_AP;
-			return QDF_STATUS_SUCCESS;
-		} else if (QDF_IS_STATUS_SUCCESS(
-				reg_check_if_6g_pwr_type_supp_for_chan(pdev,
-								REG_INDOOR_AP,
-								chan_idx))) {
-			reg_debug_rl("Invalid AP power type: %d , selected power type: %d",
-				     ap_pwr_type, REG_INDOOR_AP);
-			*pwr_type_6g = REG_INDOOR_AP;
-			return QDF_STATUS_SUCCESS;
 		} else {
-			reg_err_rl("Invalid AP power type: %d, couldn't find suitable power type",
-				   ap_pwr_type);
+			reg_debug("AP or STA doesn't support VLP");
+			*pwr_type_6g = REG_INDOOR_AP;
+		}
+
+		if (!wlan_reg_ctry_support_vlp(sta_ctry) &&
+		    wlan_cm_get_check_6ghz_security(psoc) &&
+		    !wlan_cm_get_relaxed_6ghz_conn_policy(psoc)) {
+			reg_err("VLP not supported, can't connect");
 			return QDF_STATUS_E_NOSUPPORT;
 		}
 	}
 
-	if (pdev_priv_obj->reg_rules.num_of_6g_client_reg_rules[ap_pwr_type] &&
-	    QDF_IS_STATUS_SUCCESS(reg_check_if_6g_pwr_type_supp_for_chan(
-						pdev,
-						ap_pwr_type, chan_idx))) {
-		reg_debug_rl("AP power type: %d , is supported by client",
-			     ap_pwr_type);
-		return QDF_STATUS_SUCCESS;
-	}
-
 	if (ap_pwr_type == REG_INDOOR_AP) {
-		if (pdev_priv_obj->reg_rules.num_of_6g_client_reg_rules[REG_VERY_LOW_POWER_AP] &&
-		    QDF_IS_STATUS_SUCCESS(
-			reg_check_if_6g_pwr_type_supp_for_chan(pdev,
-							REG_VERY_LOW_POWER_AP,
-							chan_idx))) {
-			*pwr_type_6g = REG_VERY_LOW_POWER_AP;
-			reg_debug_rl("AP power type = %d, selected power type = %d",
-				     ap_pwr_type, *pwr_type_6g);
-			return QDF_STATUS_SUCCESS;
-		} else {
-			goto no_support;
-		}
-	} else if (ap_pwr_type == REG_STANDARD_POWER_AP) {
-		if (pdev_priv_obj->reg_rules.num_of_6g_client_reg_rules[REG_VERY_LOW_POWER_AP] &&
-		    QDF_IS_STATUS_SUCCESS(
-			    reg_check_if_6g_pwr_type_supp_for_chan(pdev,
-							REG_VERY_LOW_POWER_AP,
-							chan_idx))) {
-			*pwr_type_6g = REG_VERY_LOW_POWER_AP;
-			reg_debug_rl("AP power type = %d, selected power type = %d",
-				     ap_pwr_type, *pwr_type_6g);
-			return QDF_STATUS_SUCCESS;
-		} else {
-			goto no_support;
-		}
+		reg_debug("Indoor AP, allow STA IN LPI");
+		*pwr_type_6g = REG_INDOOR_AP;
 	}
 
-no_support:
-	reg_err_rl("AP power type = %d, not supported", ap_pwr_type);
-	return QDF_STATUS_E_NOSUPPORT;
+	return QDF_STATUS_SUCCESS;
 }
 #else
 QDF_STATUS
-reg_get_best_6g_power_type(struct wlan_objmgr_psoc *psoc,
-			   struct wlan_objmgr_pdev *pdev,
-			   enum reg_6g_ap_type *pwr_type_6g,
-			   enum reg_6g_ap_type ap_pwr_type,
-			   uint32_t chan_freq)
+reg_get_6g_power_type_for_ctry(struct wlan_objmgr_psoc *psoc,
+			       struct wlan_objmgr_pdev *pdev,
+			       uint8_t *ap_ctry, uint8_t *sta_ctry,
+			       enum reg_6g_ap_type *pwr_type_6g,
+			       bool *ctry_code_match,
+			       enum reg_6g_ap_type ap_pwr_type)
 {
 	return QDF_STATUS_SUCCESS;
 }

@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2013-2021 The Linux Foundation. All rights reserved.
- * Copyright (c) 2021-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2021-2022 Qualcomm Innovation Center, Inc. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -26,7 +26,6 @@ extern "C" {
 
 /* Header files */
 #include <qdf_status.h>
-#include "qdf_ipa.h"
 #include "qdf_nbuf.h"
 #include "qdf_lro.h"
 #include "ol_if_athvar.h"
@@ -302,7 +301,6 @@ struct qca_napi_data {
  * @enable_runtime_pm: Enable Runtime PM
  * @runtime_pm_delay: Runtime PM Delay
  * @rx_softirq_max_yield_duration_ns: Max Yield time duration for RX Softirq
- * @enable_ce_dp_irq_affine: Enable affinity for CE DP IRQs
  *
  * Structure for holding HIF ini parameters.
  */
@@ -313,9 +311,6 @@ struct hif_config_info {
 	u_int32_t runtime_pm_delay;
 #endif
 	uint64_t rx_softirq_max_yield_duration_ns;
-#ifdef FEATURE_ENABLE_CE_DP_IRQ_AFFINE
-	bool enable_ce_dp_irq_affine;
-#endif
 };
 
 /**
@@ -1418,7 +1413,7 @@ enum ipa_hw_type hif_get_ipa_hw_type(void)
 static inline
 bool hif_get_ipa_present(void)
 {
-	if (qdf_ipa_uc_reg_rdyCB(NULL) != -EPERM)
+	if (ipa_uc_reg_rdyCB(NULL) != -EPERM)
 		return true;
 	else
 		return false;
@@ -1841,16 +1836,7 @@ hif_softc_to_hif_opaque_softc(struct hif_softc *hif_handle)
 
 #if defined(HIF_IPCI) && defined(FEATURE_HAL_DELAYED_REG_WRITE)
 QDF_STATUS hif_try_prevent_ep_vote_access(struct hif_opaque_softc *hif_ctx);
-
-/**
- * hif_set_ep_intermediate_vote_access() - Set intermediate EP vote access
- * @hif_ctx: opaque softc handle
- *
- * Return: QDF_STATUS of operation
- */
-QDF_STATUS
-hif_set_ep_intermediate_vote_access(struct hif_opaque_softc *hif_ctx);
-
+void hif_set_ep_intermediate_vote_access(struct hif_opaque_softc *hif_ctx);
 void hif_allow_ep_vote_access(struct hif_opaque_softc *hif_ctx);
 void hif_set_ep_vote_access(struct hif_opaque_softc *hif_ctx,
 			    uint8_t type, uint8_t access);
@@ -1863,10 +1849,9 @@ hif_try_prevent_ep_vote_access(struct hif_opaque_softc *hif_ctx)
 	return QDF_STATUS_SUCCESS;
 }
 
-static inline QDF_STATUS
+static inline void
 hif_set_ep_intermediate_vote_access(struct hif_opaque_softc *hif_ctx)
 {
-	return QDF_STATUS_SUCCESS;
 }
 
 static inline void
@@ -1942,8 +1927,7 @@ void hif_log_ce_info(struct hif_softc *scn, uint8_t *data,
 }
 #endif
 
-#if defined(HIF_CPU_PERF_AFFINE_MASK) || \
-    defined(FEATURE_ENABLE_CE_DP_IRQ_AFFINE)
+#ifdef HIF_CPU_PERF_AFFINE_MASK
 /**
  * hif_config_irq_set_perf_affinity_hint() - API to set affinity
  * @hif_ctx: hif opaque handle
@@ -2178,17 +2162,4 @@ void hif_set_grp_intr_affinity(struct hif_opaque_softc *scn,
 {
 }
 #endif
-
-static inline QDF_STATUS
-hif_irq_set_affinity_hint(int irq_num, qdf_cpu_mask *cpu_mask)
-{
-	QDF_STATUS status;
-
-	qdf_dev_modify_irq_status(irq_num, IRQ_NO_BALANCING, 0);
-	status = qdf_dev_set_irq_affinity(irq_num,
-					  (struct qdf_cpu_mask *)cpu_mask);
-	qdf_dev_modify_irq_status(irq_num, 0, IRQ_NO_BALANCING);
-
-	return status;
-}
 #endif /* _HIF_H_ */
