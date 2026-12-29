@@ -234,12 +234,6 @@ static u32 programmable_fetch_get_num_lines(
 	max_fps = sde_encoder_get_dfps_maxfps(phys_enc->parent);
 	vrefresh = (max_fps > timing->vrefresh) ? max_fps : timing->vrefresh;
 
-	/* Avoid programmable fetch config for xr targets,
-	 * with separate scid for left and right display
-	 */
-	if (test_bit(SDE_MDP_LLCC_DISP_LR, &m->mdp[0].features))
-		return 0;
-
 	/* minimum prefill lines are defined based on 60fps */
 	needed_prefill_lines = (vrefresh > fixed_prefill_fps) ?
 		((default_prefill_lines * vrefresh) /
@@ -1172,7 +1166,7 @@ static int sde_encoder_phys_vid_poll_for_active_region(struct sde_encoder_phys *
 		usleep_range(poll_time_us, poll_time_us + 5);
 		line_cnt = phys_enc->hw_intf->ops.get_line_count(phys_enc->hw_intf);
 		trial++;
-	} while ((trial < MAX_POLL_CNT) || (line_cnt < v_inactive));
+	} while ((trial < MAX_POLL_CNT) && (line_cnt < v_inactive));
 
 	return (trial >= MAX_POLL_CNT) ? -ETIMEDOUT : 0;
 }
