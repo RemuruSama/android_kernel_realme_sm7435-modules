@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * Copyright (c) 2020-2021, The Linux Foundation. All rights reserved.
  */
 
@@ -46,7 +46,10 @@
 #define VP9     MSM_VIDC_VP9
 #define HEIC    MSM_VIDC_HEIC
 #define CODECS_ALL     (H264 | HEVC | VP9 | HEIC)
-#define MAXIMUM_OVERRIDE_VP9_FPS 120
+
+#ifndef OPLUS_ARCH_EXTENDS
+#define OPLUS_ARCH_EXTENDS
+#endif /*OPLUS_ARCH_EXTENDS*/
 
 static struct msm_platform_core_capability core_data_parrot_v0[] = {
 	/* {type, value} */
@@ -105,12 +108,21 @@ static struct msm_platform_core_capability core_data_parrot_v1[] = {
 	{ENC_CODECS, H264|HEVC|HEIC},
 	{DEC_CODECS, H264|HEVC|VP9|HEIC},
 	{MAX_SESSION_COUNT, 16},
+#ifdef OPLUS_ARCH_EXTENDS
 	{MAX_NUM_720P_SESSIONS, 8},
 	{MAX_NUM_1080P_SESSIONS, 4},
 	{MAX_NUM_4K_SESSIONS, 2},
 	{MAX_SECURE_SESSION_COUNT, 3},
 	{MAX_RT_MBPF, 40800}, /* ((3840x2176)/256) + (1920x1088)/256 */
-	{MAX_MBPF, 69632}, /* ((4096x2176)/256) x 2  */
+	{MAX_MBPF, 69632}, /* ((4096x2176)/256) x 2 */
+#else
+	{MAX_NUM_720P_SESSIONS, 4},
+	{MAX_NUM_1080P_SESSIONS, 2},
+	{MAX_NUM_4K_SESSIONS, 1},
+	{MAX_SECURE_SESSION_COUNT, 3},
+	{MAX_RT_MBPF, 40800}, /* ((3840x2176)/256) + (1920x1088)/256 */
+	{MAX_MBPF, 42976}, /* ((4096x2176)/256) + (1920x1088)/256 */
+#endif /* OPLUS_ARCH_EXTENDS */
 	/* max_load 4096x2176@30fps */
 	{MAX_MBPS, 1224000}, /* Concurrency: UHD@30 decode + 1080p@30 encode */
 	{MAX_IMAGE_MBPF, 1048576},  /* (16384x16384)/256 */
@@ -157,12 +169,21 @@ static struct msm_platform_core_capability core_data_parrot_v2[] = {
 	{ENC_CODECS, H264|HEVC|HEIC},
 	{DEC_CODECS, H264|HEVC|VP9|HEIC},
 	{MAX_SESSION_COUNT, 16},
+#ifdef OPLUS_ARCH_EXTENDS
 	{MAX_NUM_720P_SESSIONS, 8},
 	{MAX_NUM_1080P_SESSIONS, 4},
 	{MAX_NUM_4K_SESSIONS, 2},
 	{MAX_SECURE_SESSION_COUNT, 3},
 	{MAX_RT_MBPF, 40800}, /* ((3840x2176)/256) + (1920x1088)/256 */
 	{MAX_MBPF, 69632}, /* ((4096x2176)/256) x 2 */
+#else
+	{MAX_NUM_720P_SESSIONS, 4},
+	{MAX_NUM_1080P_SESSIONS, 2},
+	{MAX_NUM_4K_SESSIONS, 1},
+	{MAX_SECURE_SESSION_COUNT, 3},
+	{MAX_RT_MBPF, 40800}, /* ((3840x2176)/256) + (1920x1088)/256 */
+	{MAX_MBPF, 42976}, /* ((4096x2176)/256) + (1920x1088)/256 */
+#endif /* OPLUS_ARCH_EXTENDS */
 	/* max_load 4096x2176@30fps */
 	{MAX_MBPS, 1224000}, /* Concurrency: UHD@30 decode + 1080p@30 encode */
 	{MAX_IMAGE_MBPF, 1048576},  /* (16384x16384)/256 */
@@ -341,7 +362,7 @@ static struct msm_platform_inst_capability instance_data_parrot_v0[] = {
 		1, (DEFAULT_FPS << 16)},
 
 	{OPERATING_RATE, DEC, VP9,
-		(MINIMUM_FPS << 16), (MAXIMUM_OVERRIDE_VP9_FPS << 16),
+		(MINIMUM_FPS << 16), (MAXIMUM_VP9_FPS << 16),
 		1, (DEFAULT_FPS << 16)},
 
 	{SCALE_FACTOR, ENC, H264|HEVC, 1, 8, 1, 8},
@@ -365,10 +386,6 @@ static struct msm_platform_inst_capability instance_data_parrot_v0[] = {
 		{0},
 		{0},
 		NULL, msm_vidc_set_u32},
-
-	{CLIENT_ID, ENC|DEC, CODECS_ALL,
-		INVALID_CLIENT_ID, INT_MAX, 1, INVALID_CLIENT_ID,
-		V4L2_CID_MPEG_VIDC_CLIENT_ID},
 
 	{HFLIP, ENC, HEVC|H264,
 		V4L2_MPEG_MSM_VIDC_DISABLE,
@@ -1717,8 +1734,8 @@ static struct msm_platform_inst_capability instance_data_parrot_v0[] = {
 		NULL, msm_vidc_set_u32},
 	{PIX_FMTS, ENC, HEIC,
 		MSM_VIDC_FMT_NV12,
-		MSM_VIDC_FMT_NV21,
-		MSM_VIDC_FMT_NV12 | MSM_VIDC_FMT_NV21,
+		MSM_VIDC_FMT_NV12,
+		MSM_VIDC_FMT_NV12,
 		MSM_VIDC_FMT_NV12,
 		0, 0,
 		CAP_FLAG_ROOT,
@@ -1920,10 +1937,6 @@ static struct msm_platform_inst_capability instance_data_parrot_v1[] = {
 		{0},
 		{0},
 		NULL, msm_vidc_set_u32},
-
-	{CLIENT_ID, ENC|DEC, CODECS_ALL,
-		INVALID_CLIENT_ID, INT_MAX, 1, INVALID_CLIENT_ID,
-		V4L2_CID_MPEG_VIDC_CLIENT_ID},
 
 	{HFLIP, ENC, HEVC|H264,
 		V4L2_MPEG_MSM_VIDC_DISABLE,
@@ -3271,8 +3284,8 @@ static struct msm_platform_inst_capability instance_data_parrot_v1[] = {
 		NULL, msm_vidc_set_u32},
 	{PIX_FMTS, ENC, HEIC,
 		MSM_VIDC_FMT_NV12,
-		MSM_VIDC_FMT_NV21,
-		MSM_VIDC_FMT_NV12 | MSM_VIDC_FMT_NV21,
+		MSM_VIDC_FMT_NV12,
+		MSM_VIDC_FMT_NV12,
 		MSM_VIDC_FMT_NV12,
 		0, 0,
 		CAP_FLAG_ROOT,
@@ -3472,10 +3485,6 @@ static struct msm_platform_inst_capability instance_data_parrot_v2[] = {
 		{0},
 		{0},
 		NULL, msm_vidc_set_u32},
-
-	{CLIENT_ID, ENC|DEC, CODECS_ALL,
-		INVALID_CLIENT_ID, INT_MAX, 1, INVALID_CLIENT_ID,
-		V4L2_CID_MPEG_VIDC_CLIENT_ID},
 
 	{HFLIP, ENC, HEVC|H264,
 		V4L2_MPEG_MSM_VIDC_DISABLE,

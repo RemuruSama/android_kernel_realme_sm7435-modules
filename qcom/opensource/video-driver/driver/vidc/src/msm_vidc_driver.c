@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * Copyright (c) 2020-2022 The Linux Foundation. All rights reserved.
- * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2020-2022, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #include <linux/iommu.h>
@@ -20,7 +21,6 @@
 #include "msm_vidc.h"
 #include "msm_vdec.h"
 #include "msm_venc.h"
-#include "msm_vidc_fence.h"
 #include "venus_hfi.h"
 #include "venus_hfi_response.h"
 #include "hfi_packet.h"
@@ -29,7 +29,7 @@
 extern struct msm_vidc_core *g_core;
 
 #define is_odd(val) ((val) % 2 == 1)
-#define is_in_range(val, min, max) (((min) <= (val)) && ((val) <= (max)))
+#define in_range(val, min, max) (((min) <= (val)) && ((val) <= (max)))
 #define COUNT_BITS(a, out) {       \
 	while ((a) >= 1) {          \
 		(out) += (a) & (1); \
@@ -82,12 +82,7 @@ static const struct msm_vidc_cap_name cap_name_arr[] = {
 	{MB_CYCLES_LP,                   "MB_CYCLES_LP"               },
 	{MB_CYCLES_FW,                   "MB_CYCLES_FW"               },
 	{MB_CYCLES_FW_VPP,               "MB_CYCLES_FW_VPP"           },
-	{CLIENT_ID,                      "CLIENT_ID"                  },
 	{SECURE_MODE,                    "SECURE_MODE"                },
-	{META_OUTBUF_FENCE,              "META_OUTBUF_FENCE"          },
-	{OUTPUT_ORDER,                   "OUTPUT_ORDER"               },
-	{FENCE_ID,                       "FENCE_ID"                   },
-	{FENCE_FD,                       "FENCE_FD"                   },
 	{TS_REORDER,                     "TS_REORDER"                 },
 	{HFLIP,                          "HFLIP"                      },
 	{VFLIP,                          "VFLIP"                      },
@@ -180,7 +175,6 @@ static const struct msm_vidc_cap_name cap_name_arr[] = {
 	{PRIORITY,                       "PRIORITY"                   },
 	{ENC_IP_CR,                      "ENC_IP_CR"                  },
 	{DPB_LIST,                       "DPB_LIST"                   },
-	{ALLOC_INTERNAL,                 "ALLOC_INTERNAL"             },
 	{ALL_INTRA,                      "ALL_INTRA"                  },
 	{META_LTR_MARK_USE,              "META_LTR_MARK_USE"          },
 	{META_DPB_MISR,                  "META_DPB_MISR"              },
@@ -189,7 +183,6 @@ static const struct msm_vidc_cap_name cap_name_arr[] = {
 	{META_TIMESTAMP,                 "META_TIMESTAMP"             },
 	{META_CONCEALED_MB_CNT,          "META_CONCEALED_MB_CNT"      },
 	{META_HIST_INFO,                 "META_HIST_INFO"             },
-	{META_PICTURE_TYPE,              "META_PICTURE_TYPE"          },
 	{META_SEI_MASTERING_DISP,        "META_SEI_MASTERING_DISP"    },
 	{META_SEI_CLL,                   "META_SEI_CLL"               },
 	{META_HDR10PLUS,                 "META_HDR10PLUS"             },
@@ -1456,7 +1449,6 @@ bool msm_vidc_allow_s_ctrl(struct msm_vidc_inst *inst, u32 id)
 			case V4L2_CID_MPEG_VIDC_CODEC_CONFIG:
 			case V4L2_CID_MPEG_VIDC_PRIORITY:
 			case V4L2_CID_MPEG_VIDC_LOWLATENCY_REQUEST:
-			case V4L2_CID_MPEG_VIDC_SW_FENCE_ID:
 				allow = true;
 				break;
 			default:
@@ -1500,18 +1492,6 @@ bool msm_vidc_allow_s_ctrl(struct msm_vidc_inst *inst, u32 id)
 			case V4L2_CID_MPEG_VIDC_ENC_INPUT_COMPRESSION_RATIO:
 			case V4L2_CID_MPEG_VIDEO_BITRATE_PEAK:
 			case V4L2_CID_MPEG_VIDC_PRIORITY:
-			case V4L2_CID_MPEG_VIDEO_H264_I_FRAME_MIN_QP:
-			case V4L2_CID_MPEG_VIDEO_H264_P_FRAME_MIN_QP:
-			case V4L2_CID_MPEG_VIDEO_H264_B_FRAME_MIN_QP:
-			case V4L2_CID_MPEG_VIDEO_HEVC_I_FRAME_MIN_QP:
-			case V4L2_CID_MPEG_VIDEO_HEVC_P_FRAME_MIN_QP:
-			case V4L2_CID_MPEG_VIDEO_HEVC_B_FRAME_MIN_QP:
-			case V4L2_CID_MPEG_VIDEO_H264_I_FRAME_MAX_QP:
-			case V4L2_CID_MPEG_VIDEO_H264_P_FRAME_MAX_QP:
-			case V4L2_CID_MPEG_VIDEO_H264_B_FRAME_MAX_QP:
-			case V4L2_CID_MPEG_VIDEO_HEVC_I_FRAME_MAX_QP:
-			case V4L2_CID_MPEG_VIDEO_HEVC_P_FRAME_MAX_QP:
-			case V4L2_CID_MPEG_VIDEO_HEVC_B_FRAME_MAX_QP:
 				allow = true;
 				break;
 			default:
@@ -1575,14 +1555,6 @@ bool msm_vidc_allow_property(struct msm_vidc_inst *inst, u32 hfi_id)
 			i_vpr_h(inst,
 				"%s: cap: %24s not allowed for split mode\n",
 				__func__, cap_name(DPB_LIST));
-			is_allowed = false;
-		}
-		break;
-	case HFI_PROP_FENCE:
-		if (!inst->capabilities->cap[META_OUTBUF_FENCE].value) {
-			i_vpr_h(inst,
-				"%s: cap: %24s not enabled, hence not allowed to subscribe\n",
-				__func__, cap_name(META_OUTBUF_FENCE));
 			is_allowed = false;
 		}
 		break;
@@ -2191,45 +2163,6 @@ int msm_vidc_state_change_last_flag(struct msm_vidc_inst *inst)
 	return rc;
 }
 
-int msm_vidc_get_fence_fd(struct msm_vidc_inst *inst, int *fence_fd)
-{
-	int rc = 0;
-	struct msm_vidc_fence *fence, *dummy_fence;
-	bool found = false;
-
-	*fence_fd = INVALID_FD;
-
-	if (!inst || !inst->capabilities) {
-		d_vpr_e("%s: invalid params\n", __func__);
-		return -EINVAL;
-	}
-
-	list_for_each_entry_safe(fence, dummy_fence, &inst->fence_list, list) {
-		if (fence->dma_fence.seqno ==
-			(u64)inst->capabilities->cap[FENCE_ID].value) {
-			found = true;
-			break;
-		}
-	}
-
-	if (!found) {
-		i_vpr_h(inst, "%s: could not find matching fence for fence id: %d\n",
-			__func__, inst->capabilities->cap[FENCE_ID].value);
-		goto exit;
-	}
-
-	if (fence->fd == INVALID_FD) {
-		rc = msm_vidc_create_fence_fd(inst, fence);
-		if (rc)
-			goto exit;
-	}
-
-	*fence_fd = fence->fd;
-
-exit:
-	return rc;
-}
-
 int msm_vidc_get_control(struct msm_vidc_inst *inst, struct v4l2_ctrl *ctrl)
 {
 	int rc = 0;
@@ -2249,11 +2182,6 @@ int msm_vidc_get_control(struct msm_vidc_inst *inst, struct v4l2_ctrl *ctrl)
 		ctrl->val = inst->buffers.input.min_count +
 			inst->buffers.input.extra_count;
 		i_vpr_h(inst, "g_min: input buffers %d\n", ctrl->val);
-		break;
-	case V4L2_CID_MPEG_VIDC_SW_FENCE_FD:
-		rc = msm_vidc_get_fence_fd(inst, &ctrl->val);
-		if (!rc)
-			i_vpr_l(inst, "%s: fence fd: %d\n", __func__, ctrl->val);
 		break;
 	default:
 		break;
@@ -3348,7 +3276,6 @@ int cancel_stats_work_sync(struct msm_vidc_inst *inst)
 		return -EINVAL;
 	}
 	cancel_delayed_work_sync(&inst->stats_work);
-
 	return 0;
 }
 
@@ -3459,7 +3386,6 @@ static int msm_vidc_queue_buffer(struct msm_vidc_inst *inst, struct msm_vidc_buf
 
 int msm_vidc_queue_deferred_buffers(struct msm_vidc_inst *inst, enum msm_vidc_buffer_type buf_type)
 {
-	struct msm_vidc_fence *fence = NULL;
 	struct msm_vidc_buffers *buffers;
 	struct msm_vidc_buffer *buf;
 	int rc = 0;
@@ -3478,14 +3404,6 @@ int msm_vidc_queue_deferred_buffers(struct msm_vidc_inst *inst, enum msm_vidc_bu
 	list_for_each_entry(buf, &buffers->list, list) {
 		if (!(buf->attr & MSM_VIDC_ATTR_DEFERRED))
 			continue;
-
-		if (is_outbuf_fence_enabled(inst)) {
-			fence = msm_vidc_fence_create(inst);
-			if (!fence)
-				return -EINVAL;
-			buf->fence_id = fence->dma_fence.seqno;
-		}
-
 		rc = msm_vidc_queue_buffer(inst, buf);
 		if (rc)
 			return rc;
@@ -3498,10 +3416,9 @@ int msm_vidc_queue_buffer_single(struct msm_vidc_inst *inst, struct vb2_buffer *
 {
 	int rc = 0;
 	struct msm_vidc_buffer *buf;
-	struct msm_vidc_fence *fence;
 	enum msm_vidc_allow allow;
 
-	if (!inst || !vb2 || !inst->capabilities) {
+	if (!inst || !vb2) {
 		d_vpr_e("%s: invalid params\n", __func__);
 		return -EINVAL;
 	}
@@ -3510,37 +3427,20 @@ int msm_vidc_queue_buffer_single(struct msm_vidc_inst *inst, struct vb2_buffer *
 	if (!buf)
 		return -EINVAL;
 
-	if (inst->capabilities->cap[META_OUTBUF_FENCE].value &&
-		is_output_buffer(buf->type)) {
-		fence = msm_vidc_fence_create(inst);
-		if (!fence)
-			return rc;
-		buf->fence_id = fence->dma_fence.seqno;
-	}
-
 	allow = msm_vidc_allow_qbuf(inst, vb2->type);
 	if (allow == MSM_VIDC_DISALLOW) {
 		i_vpr_e(inst, "%s: qbuf not allowed\n", __func__);
-		rc = -EINVAL;
-		goto exit;
+		return -EINVAL;
 	} else if (allow == MSM_VIDC_DEFER) {
 		print_vidc_buffer(VIDC_LOW, "low ", "qbuf deferred", inst, buf);
-		rc = 0;
-		goto exit;
+		return 0;
 	}
 
 	msm_vidc_scale_power(inst, is_input_buffer(buf->type));
 
 	rc = msm_vidc_queue_buffer(inst, buf);
 	if (rc)
-		goto exit;
-
-exit:
-	if (rc) {
-		i_vpr_e(inst, "%s: qbuf failed\n", __func__);
-		if (fence)
-			msm_vidc_fence_destroy(inst, (u32)fence->dma_fence.seqno);
-	}
+		return rc;
 
 	return rc;
 }
@@ -5236,10 +5136,8 @@ int msm_vidc_flush_buffers(struct msm_vidc_inst *inst,
 			if (buf->attr & MSM_VIDC_ATTR_QUEUED ||
 				buf->attr & MSM_VIDC_ATTR_DEFERRED) {
 				print_vidc_buffer(VIDC_HIGH, "high", "flushing buffer", inst, buf);
-				if (!(buf->attr & MSM_VIDC_ATTR_BUFFER_DONE)) {
-					buf->data_size = 0;
+				if (!(buf->attr & MSM_VIDC_ATTR_BUFFER_DONE))
 					msm_vidc_vb2_buffer_done(inst, buf);
-				}
 				msm_vidc_put_driver_buf(inst, buf);
 			}
 		}
@@ -5320,7 +5218,6 @@ void msm_vidc_destroy_buffers(struct msm_vidc_inst *inst)
 	struct msm_vidc_timestamp *ts, *dummy_ts;
 	struct msm_memory_dmabuf *dbuf, *dummy_dbuf;
 	struct response_work *work, *dummy_work = NULL;
-	struct msm_vidc_fence *fence, *dummy_fence;
 	static const enum msm_vidc_buffer_type ext_buf_types[] = {
 		MSM_VIDC_BUF_INPUT,
 		MSM_VIDC_BUF_OUTPUT,
@@ -5412,11 +5309,6 @@ void msm_vidc_destroy_buffers(struct msm_vidc_inst *inst)
 		msm_vidc_vmem_free((void **)&work);
 	}
 
-	list_for_each_entry_safe(fence, dummy_fence, &inst->fence_list, list) {
-		i_vpr_e(inst, "%s: destroying fence %s\n", __func__, fence->name);
-		msm_vidc_fence_destroy(inst, (u32)fence->dma_fence.seqno);
-	}
-
 	/* destroy buffers from pool */
 	msm_memory_pools_deinit(inst);
 }
@@ -5427,7 +5319,6 @@ static void msm_vidc_close_helper(struct kref *kref)
 		struct msm_vidc_inst, kref);
 
 	i_vpr_h(inst, "%s()\n", __func__);
-	msm_vidc_fence_deinit(inst);
 	msm_vidc_event_queue_deinit(inst);
 	msm_vidc_vb2_queue_deinit(inst);
 	msm_vidc_debugfs_deinit_inst(inst);
@@ -5679,19 +5570,13 @@ int msm_vidc_update_buffer_count(struct msm_vidc_inst *inst, u32 port)
 	return 0;
 }
 
-int msm_vidc_schedule_core_deinit(struct msm_vidc_core *core, bool force_deinit)
+void msm_vidc_schedule_core_deinit(struct msm_vidc_core *core, bool force_deinit)
 {
 	if (!core)
-		return -EINVAL;
+		return;
 
 	if (!(core->capabilities[FW_UNLOAD].value || force_deinit))
-		return -EINVAL;
-
-	/* in normal case, deinit core only if no session present */
-	if (!list_empty(&core->instances)) {
-		d_vpr_e("%s(): skip core deinit\n", __func__);
-		return -ECANCELED;
-	}
+		return;
 
 	cancel_delayed_work(&core->fw_unload_work);
 
@@ -5701,14 +5586,14 @@ int msm_vidc_schedule_core_deinit(struct msm_vidc_core *core, bool force_deinit)
 	d_vpr_h("firmware unload delayed by %u ms\n",
 		core->capabilities[FW_UNLOAD_DELAY].value);
 
-	return 0;
+	return;
 }
 
 static const char *get_codec_str(enum msm_vidc_codec_type type)
 {
 	switch (type) {
-	case MSM_VIDC_H264: return " avc";
-	case MSM_VIDC_HEVC: return "hevc";
+	case MSM_VIDC_H264: return "h264";
+	case MSM_VIDC_HEVC: return "h265";
 	case MSM_VIDC_VP9:  return " vp9";
 	case MSM_VIDC_HEIC: return "heic";
 	}
@@ -5719,8 +5604,8 @@ static const char *get_codec_str(enum msm_vidc_codec_type type)
 static const char *get_domain_str(enum msm_vidc_domain_type type)
 {
 	switch (type) {
-	case MSM_VIDC_ENCODER: return "E";
-	case MSM_VIDC_DECODER: return "D";
+	case MSM_VIDC_ENCODER: return "e";
+	case MSM_VIDC_DECODER: return "d";
 	}
 
 	return ".";
@@ -5729,7 +5614,6 @@ static const char *get_domain_str(enum msm_vidc_domain_type type)
 int msm_vidc_update_debug_str(struct msm_vidc_inst *inst)
 {
 	u32 sid;
-	int client_id = INVALID_CLIENT_ID;
 	const char *codec;
 	const char *domain;
 
@@ -5737,20 +5621,10 @@ int msm_vidc_update_debug_str(struct msm_vidc_inst *inst)
 		d_vpr_e("%s: Invalid params\n", __func__);
 		return -EINVAL;
 	}
-
-	if (inst->capabilities)
-		client_id = inst->capabilities->cap[CLIENT_ID].value;
-
 	sid = inst->session_id;
 	codec = get_codec_str(inst->codec);
 	domain = get_domain_str(inst->domain);
-	if (client_id != INVALID_CLIENT_ID) {
-		snprintf(inst->debug_str, sizeof(inst->debug_str), "%08x: %s%s_%d",
-			sid, codec, domain, client_id);
-	} else {
-		snprintf(inst->debug_str, sizeof(inst->debug_str), "%08x: %s%s",
-			sid, codec, domain);
-	}
+	snprintf(inst->debug_str, sizeof(inst->debug_str), "%08x: %s%s", sid, codec, domain);
 	d_vpr_h("%s: sid: %08x, codec: %s, domain: %s, final: %s\n",
 		__func__, sid, codec, domain, inst->debug_str);
 
@@ -5928,7 +5802,7 @@ static int msm_vidc_check_inst_mbpf(struct msm_vidc_inst *inst)
 	if (mbpf > max_mbpf) {
 		i_vpr_e(inst, "%s: session overloaded. needed %u, max %u", __func__,
 			mbpf, max_mbpf);
-		return -ENOTSUPP;
+		return -ENOMEM;
 	}
 
 	return 0;
@@ -5961,8 +5835,8 @@ static bool msm_vidc_allow_image_encode_session(struct msm_vidc_inst *inst)
 	min_height = capability->cap[FRAME_HEIGHT].min;
 	max_height = capability->cap[FRAME_HEIGHT].max;
 	fmt = &inst->fmts[INPUT_PORT];
-	if (!is_in_range(fmt->fmt.pix_mp.width, min_width, max_width) ||
-		!is_in_range(fmt->fmt.pix_mp.height, min_height, max_height)) {
+	if (!in_range(fmt->fmt.pix_mp.width, min_width, max_width) ||
+		!in_range(fmt->fmt.pix_mp.height, min_height, max_height)) {
 		i_vpr_e(inst, "unsupported wxh [%u x %u], allowed [%u x %u] to [%u x %u]\n",
 			fmt->fmt.pix_mp.width, fmt->fmt.pix_mp.height,
 			min_width, min_height, max_width, max_height);
@@ -6088,8 +5962,8 @@ static int msm_vidc_check_resolution_supported(struct msm_vidc_inst *inst)
 
 	/* check if input width and height is in supported range */
 	if (is_decode_session(inst) || is_encode_session(inst)) {
-		if (!is_in_range(width, min_width, max_width) ||
-			!is_in_range(height, min_height, max_height)) {
+		if (!in_range(width, min_width, max_width) ||
+			!in_range(height, min_height, max_height)) {
 			i_vpr_e(inst,
 				"%s: unsupported input wxh [%u x %u], allowed range: [%u x %u] to [%u x %u]\n",
 				__func__, width, height, min_width,

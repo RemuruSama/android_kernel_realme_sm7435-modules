@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2020-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2021-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2021-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #include <linux/of.h>
@@ -162,7 +162,11 @@ static struct msm_platform_core_capability core_data_diwali_v2[] = {
 	{MAX_RT_MBPF, 97920}, /* ((3840x2176)/256) x 3 */
 	{MAX_MBPF, 110592}, /* ((4096x2304)/256) x 3 */
 	/* max_load 4096x2304@30fps*/
+#ifndef OPLUS_BUG_STABILITY
 	{MAX_MBPS, 1224000}, /* Concurrency: UHD@30 decode + 1080p@30 encode */
+#else /* OPLUS_BUG_STABILITY */
+        {MAX_MBPS, 2669600}, /* max_load 4096x2304@50fps + 1920*1080@60 */
+#endif
 	{MAX_IMAGE_MBPF, 1048576},  /* (16384x16384)/256 */
 	{MAX_MBPF_HQ, 8160}, /* ((1920x1088)/256) */
 	{MAX_MBPS_HQ, 244800}, /* ((1920x1088)/256)@30fps */
@@ -363,10 +367,6 @@ static struct msm_platform_inst_capability instance_data_diwali_v0[] = {
 		{0},
 		{0},
 		NULL, msm_vidc_set_u32},
-
-	{CLIENT_ID, ENC|DEC, CODECS_ALL,
-		INVALID_CLIENT_ID, INT_MAX, 1, INVALID_CLIENT_ID,
-		V4L2_CID_MPEG_VIDC_CLIENT_ID},
 
 	{TS_REORDER, DEC, H264|HEVC,
 		V4L2_MPEG_MSM_VIDC_DISABLE, V4L2_MPEG_MSM_VIDC_ENABLE,
@@ -1916,10 +1916,6 @@ static struct msm_platform_inst_capability instance_data_diwali_v1[] = {
 		{0},
 		NULL, msm_vidc_set_u32},
 
-	{CLIENT_ID, ENC|DEC, CODECS_ALL,
-		INVALID_CLIENT_ID, INT_MAX, 1, INVALID_CLIENT_ID,
-		V4L2_CID_MPEG_VIDC_CLIENT_ID},
-
 	{HFLIP, ENC, HEVC|H264,
 		V4L2_MPEG_MSM_VIDC_DISABLE,
 		V4L2_MPEG_MSM_VIDC_ENABLE,
@@ -3263,7 +3259,7 @@ static struct msm_platform_inst_capability instance_data_diwali_v1[] = {
 	{PIX_FMTS, ENC, HEIC,
 		MSM_VIDC_FMT_NV12,
 		MSM_VIDC_FMT_P010,
-		MSM_VIDC_FMT_NV12 | MSM_VIDC_FMT_NV21 | MSM_VIDC_FMT_P010,
+		MSM_VIDC_FMT_NV12 | MSM_VIDC_FMT_P010,
 		MSM_VIDC_FMT_NV12,
 		0, 0,
 		CAP_FLAG_ROOT,
@@ -3461,10 +3457,6 @@ static struct msm_platform_inst_capability instance_data_diwali_v2[] = {
 		{0},
 		{0},
 		NULL, msm_vidc_set_u32},
-
-	{CLIENT_ID, ENC|DEC, CODECS_ALL,
-		INVALID_CLIENT_ID, INT_MAX, 1, INVALID_CLIENT_ID,
-		V4L2_CID_MPEG_VIDC_CLIENT_ID},
 
 	{HFLIP, ENC, HEVC|H264,
 		V4L2_MPEG_MSM_VIDC_DISABLE,
@@ -4804,7 +4796,7 @@ static struct msm_platform_inst_capability instance_data_diwali_v2[] = {
 	{PIX_FMTS, ENC, HEIC,
 		MSM_VIDC_FMT_NV12,
 		MSM_VIDC_FMT_P010,
-		MSM_VIDC_FMT_NV12 | MSM_VIDC_FMT_NV21 | MSM_VIDC_FMT_P010,
+		MSM_VIDC_FMT_NV12 | MSM_VIDC_FMT_P010,
 		MSM_VIDC_FMT_NV12,
 		0, 0,
 		CAP_FLAG_ROOT,
