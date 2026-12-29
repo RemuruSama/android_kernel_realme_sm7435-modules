@@ -96,6 +96,9 @@ struct wcd937x_priv {
 	int ear_rx_path;
 	int ana_clk_count;
 	int adc_count;
+	/*2023/9/26, add for Stereo Speaker connected over AUX_OUT + EAR_OUT,
+	KBA-230822235420, case 06833683, case 06786652.*/
+	int ear_hphl_pga_count;
 	struct mutex ana_tx_clk_lock;
 	u8 tx_master_ch_map[WCD937X_MAX_SLAVE_CH_TYPES];
 	bool usbc_hs_status;

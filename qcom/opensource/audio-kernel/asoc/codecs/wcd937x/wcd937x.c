@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2018-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #include <linux/module.h>
@@ -29,6 +29,18 @@
 #include "internal.h"
 #include "asoc/bolero-slave-internal.h"
 
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_MM_FEEDBACK)
+#include "feedback/oplus_audio_kernel_fb.h"
+#ifdef dev_err
+#undef dev_err
+#define dev_err dev_err_fb_delay
+#endif
+#ifdef pr_err
+#undef pr_err
+#define pr_err pr_err_fb_delay
+#endif
+#endif /* CONFIG_OPLUS_FEATURE_MM_FEEDBACK */
+
 #define WCD9370_VARIANT 0
 #define WCD9375_VARIANT 5
 #define WCD937X_VARIANT_ENTRY_SIZE 32
@@ -52,6 +64,12 @@
 #define WCD937X_FORMATS (SNDRV_PCM_FMTBIT_S16_LE |\
 		SNDRV_PCM_FMTBIT_S24_LE |\
 		SNDRV_PCM_FMTBIT_S24_3LE | SNDRV_PCM_FMTBIT_S32_LE)
+
+/*2023/9/26, add for Stereo Speaker connected over AUX_OUT + EAR_OUT,
+  KBA-230822235420, case 06833683, case 06786652.*/
+#ifndef OPLUS_ARCH_EXTENDS
+#define OPLUS_ARCH_EXTENDS
+#endif /* OPLUS_ARCH_EXTENDS */
 
 enum {
 	CODEC_TX = 0,
@@ -388,7 +406,7 @@ static int wcd937x_parse_port_mapping(struct device *dev,
 	for (i = 0; i < map_length; i++) {
 		port_num = dt_array[NUM_SWRS_DT_PARAMS * i];
 		if (port_num >= MAX_PORT || ch_iter >= MAX_CH_PER_PORT) {
-			 dev_err(dev, "%s: Invalid port or channel number\n", __func__);
+			dev_err(dev, "%s: Invalid port or channel number\n", __func__);
 			goto err_pdata_fail;
 		}
 		slave_port_type = dt_array[NUM_SWRS_DT_PARAMS * i + 1];
@@ -976,6 +994,11 @@ static int wcd937x_codec_enable_hphl_pa(struct snd_soc_dapm_widget *w,
 			snd_soc_component_update_bits(component,
 				WCD937X_ANA_RX_SUPPLIES,
 				0x02, 0x02);
+#ifdef OPLUS_ARCH_EXTENDS
+		/*2023/9/26, add for Stereo Speaker connected over AUX_OUT + EAR_OUT,
+		KBA-230822235420, case 06833683, case 06786652.*/
+		wcd937x->ear_hphl_pga_count++;
+#endif /* OPLUS_ARCH_EXTENDS */
 		if (wcd937x->update_wcd_event)
 			wcd937x->update_wcd_event(wcd937x->handle,
 						SLV_BOLERO_EVT_RX_MUTE,
@@ -986,10 +1009,22 @@ static int wcd937x_codec_enable_hphl_pa(struct snd_soc_dapm_widget *w,
 	case SND_SOC_DAPM_PRE_PMD:
 		wcd_disable_irq(&wcd937x->irq_info,
 				WCD937X_IRQ_HPHL_PDM_WD_INT);
+#ifndef OPLUS_ARCH_EXTENDS
+		/*2023/9/26, add for Stereo Speaker connected over AUX_OUT + EAR_OUT,
+		KBA-230822235420, case 06833683, case 06786652.*/
 		if (wcd937x->update_wcd_event)
 			wcd937x->update_wcd_event(wcd937x->handle,
 						SLV_BOLERO_EVT_RX_MUTE,
 						(WCD_RX1 << 0x10 | 0x1));
+#else
+		wcd937x->ear_hphl_pga_count--;
+		if (wcd937x->update_wcd_event && (wcd937x->ear_hphl_pga_count <= 0)) {
+			wcd937x->update_wcd_event(wcd937x->handle,
+						SLV_BOLERO_EVT_RX_MUTE,
+						(WCD_RX1 << 0x10 | 0x1));
+			wcd937x->ear_hphl_pga_count = 0;
+		}
+#endif /* OPLUS_ARCH_EXTENDS */
 		blocking_notifier_call_chain(&wcd937x->mbhc->notifier,
 					     WCD_EVENT_PRE_HPHL_PA_OFF,
 					     &wcd937x->mbhc->wcd_mbhc);
@@ -1122,6 +1157,11 @@ static int wcd937x_codec_enable_ear_pa(struct snd_soc_dapm_widget *w,
 			snd_soc_component_update_bits(component,
 					WCD937X_ANA_RX_SUPPLIES,
 					0x02, 0x02);
+#ifdef OPLUS_ARCH_EXTENDS
+		/*2023/9/26, add for Stereo Speaker connected over AUX_OUT + EAR_OUT,
+		KBA-230822235420, case 06833683, case 06786652.*/
+		wcd937x->ear_hphl_pga_count++;
+#endif /* OPLUS_ARCH_EXTENDS */
 		if (wcd937x->update_wcd_event)
 			wcd937x->update_wcd_event(wcd937x->handle,
 						SLV_BOLERO_EVT_RX_MUTE,
@@ -1140,10 +1180,22 @@ static int wcd937x_codec_enable_ear_pa(struct snd_soc_dapm_widget *w,
 		else
 			wcd_disable_irq(&wcd937x->irq_info,
 					WCD937X_IRQ_HPHL_PDM_WD_INT);
+#ifndef OPLUS_ARCH_EXTENDS
+		/*2023/9/26, add for Stereo Speaker connected over AUX_OUT + EAR_OUT,
+		KBA-230822235420, case 06833683, case 06786652.*/
 		if (wcd937x->update_wcd_event)
 			wcd937x->update_wcd_event(wcd937x->handle,
 						SLV_BOLERO_EVT_RX_MUTE,
 						(WCD_RX1 << 0x10 | 0x1));
+#else
+		wcd937x->ear_hphl_pga_count--;
+		if (wcd937x->update_wcd_event && (wcd937x->ear_hphl_pga_count <= 0)) {
+			wcd937x->update_wcd_event(wcd937x->handle,
+					SLV_BOLERO_EVT_RX_MUTE,
+					(WCD_RX1 << 0x10 | 0x1));
+			wcd937x->ear_hphl_pga_count = 0;
+		}
+#endif /* OPLUS_ARCH_EXTENDS */
 		break;
 	case SND_SOC_DAPM_POST_PMD:
 		if (!wcd937x->comp1_enable)
@@ -1752,9 +1804,15 @@ static int wcd937x_get_logical_addr(struct swr_device *swr_dev)
 	do {
 		ret = swr_get_logical_dev_num(swr_dev, swr_dev->addr, &devnum);
 		if (ret) {
+#if IS_ENABLED(CONFIG_OPLUS_FEATURE_MM_FEEDBACK)
+			dev_info(&swr_dev->dev,
+				"%s get devnum %d for dev addr %lx failed\n",
+				__func__, devnum, swr_dev->addr);
+#else
 			dev_err(&swr_dev->dev,
 				"%s get devnum %d for dev addr %lx failed\n",
 				__func__, devnum, swr_dev->addr);
+#endif /* CONFIG_OPLUS_FEATURE_MM_FEEDBACK */
 			/* retry after 1ms */
 			usleep_range(1000, 1010);
 		}
@@ -1809,6 +1867,10 @@ static int wcd937x_event_notify(struct notifier_block *block,
 	case BOLERO_SLV_EVT_SSR_DOWN:
 		wcd937x->mbhc->wcd_mbhc.deinit_in_progress = true;
 		mbhc = &wcd937x->mbhc->wcd_mbhc;
+		#ifdef OPLUS_ARCH_EXTENDS
+		mbhc->plug_before_ssr = mbhc->current_plug;
+		pr_info("%s: mbhc->plug_before_ssr=%d\n", __func__, mbhc->plug_before_ssr);
+		#endif /* OPLUS_ARCH_EXTENDS */
 		wcd937x->usbc_hs_status = get_usbc_hs_status(component,
 						mbhc->mbhc_cfg);
 		wcd937x_mbhc_ssr_down(wcd937x->mbhc, component);
@@ -2007,6 +2069,54 @@ static int wcd937x_tx_ch_pwr_level_put(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
+static int wcd937x_aux_path_mode_get(struct snd_kcontrol *kcontrol,
+				struct snd_ctl_elem_value *ucontrol)
+{
+	int aux_mode;
+	struct snd_soc_component *component =
+				snd_soc_kcontrol_component(kcontrol);
+
+	aux_mode = ((snd_soc_component_read(component,
+				WCD937X_DIGITAL_CDC_PATH_MODE) & 0x40)>>6);
+
+	ucontrol->value.integer.value[0] = aux_mode;
+
+	dev_dbg(component->dev, "%s: aux_mode = 0x%x\n", __func__,
+		aux_mode);
+
+	return 0;
+}
+
+static int wcd937x_aux_path_mode_put(struct snd_kcontrol *kcontrol,
+				struct snd_ctl_elem_value *ucontrol)
+{
+	int aux_mode;
+	struct snd_soc_component *component =
+				snd_soc_kcontrol_component(kcontrol);
+
+	dev_dbg(component->dev, "%s: ucontrol->value.integer.value[0]  = %ld\n",
+			__func__, ucontrol->value.integer.value[0]);
+
+	aux_mode = ucontrol->value.integer.value[0];
+
+	if (aux_mode) {
+		snd_soc_component_update_bits(component,
+				WCD937X_DIGITAL_CDC_PATH_MODE,
+				0x40, 0x40);
+		snd_soc_component_update_bits(component,
+				WCD937X_AUX_AUXPA,
+				0x10, 0x10);
+	} else {
+		snd_soc_component_update_bits(component,
+				WCD937X_DIGITAL_CDC_PATH_MODE,
+				0x40, 0x00);
+		snd_soc_component_update_bits(component,
+				WCD937X_AUX_AUXPA,
+				0x10, 0x00);
+	}
+	return 0;
+}
+
 static int wcd937x_ear_pa_gain_get(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
@@ -2163,6 +2273,10 @@ static int wcd937x_codec_enable_vdd_buck(struct snd_soc_dapm_widget *w,
 	return 0;
 }
 
+static const char * const wcd937x_aux_path_mode_text[] = {
+	"HP_MODE", "NORMAL_MODE",
+};
+
 static const char * const rx_hph_mode_mux_text[] = {
 	"CLS_H_INVALID", "CLS_H_HIFI", "CLS_H_LP", "CLS_AB", "CLS_H_LOHIFI",
 	"CLS_H_ULP", "CLS_AB_HIFI",
@@ -2314,6 +2428,10 @@ static const struct soc_enum rx_hph_mode_mux_enum =
 	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(rx_hph_mode_mux_text),
 			    rx_hph_mode_mux_text);
 
+static const struct soc_enum wcd937x_aux_path_mode_enum =
+	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(wcd937x_aux_path_mode_text),
+			    wcd937x_aux_path_mode_text);
+
 static SOC_ENUM_SINGLE_EXT_DECL(wcd937x_ear_pa_gain_enum,
 				wcd937x_ear_pa_gain_text);
 
@@ -2364,6 +2482,8 @@ static const struct snd_kcontrol_new wcd937x_snd_controls[] = {
 		wcd937x_tx_ch_pwr_level_get, wcd937x_tx_ch_pwr_level_put),
 	SOC_ENUM_EXT("TX CH3 PWR", wcd937x_tx_ch_pwr_level_enum,
 		wcd937x_tx_ch_pwr_level_get, wcd937x_tx_ch_pwr_level_put),
+	SOC_ENUM_EXT("AUX PATH Mode", wcd937x_aux_path_mode_enum,
+		wcd937x_aux_path_mode_get, wcd937x_aux_path_mode_put),
 };
 
 static const struct snd_kcontrol_new adc1_switch[] = {
@@ -2986,7 +3106,11 @@ static int wcd937x_soc_codec_probe(struct snd_soc_component *component)
 	wcd937x->variant = variant;
 
 	wcd937x->adc_count = 0;
-
+#ifdef OPLUS_ARCH_EXTENDS
+	/*2023/9/26, add for Stereo Speaker connected over AUX_OUT + EAR_OUT,
+	KBA-230822235420, case 06833683, case 06786652.*/
+	wcd937x->ear_hphl_pga_count = 0;
+#endif /* OPLUS_ARCH_EXTENDS */
 	wcd937x->fw_data = devm_kzalloc(component->dev,
 					sizeof(*(wcd937x->fw_data)),
 					GFP_KERNEL);
