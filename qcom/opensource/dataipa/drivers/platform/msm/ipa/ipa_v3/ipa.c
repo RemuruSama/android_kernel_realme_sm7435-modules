@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
  *
- * Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2022, 2024 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #include <linux/clk.h>
@@ -6486,11 +6486,12 @@ void ipa3_disable_clks(void)
 
 	IPADBG("Disabling IPA clocks and bus voting\n");
 
-	if (atomic_read(&ipa3_ctx->ipa_clk_vote) == 0)
-	{
-		IPAERR("IPA clock already disabled\n");
+	//#ifdef OPLUS_BUG_DEBUG
+	if (atomic_read(&ipa3_ctx->ipa_clk_vote) == 0) {
+		IPAERR("Current clock vote is set to %d\n", ipa3_ctx->ipa_clk_vote);
 		return;
 	}
+	//#endif
 
 	/*
 	 * We see a NoC error on GSI on this flag sequence.

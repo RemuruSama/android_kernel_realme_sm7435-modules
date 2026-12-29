@@ -2,7 +2,7 @@
 /*
  * Copyright (c) 2021, The Linux Foundation. All rights reserved.
  *
- * Copyright (c) 2022, 2025 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #include <linux/init.h>
@@ -52,7 +52,6 @@ static struct class *class;
 static dev_t device;
 
 struct ipa_lnx_stats_spearhead_ctx ipa_lnx_agent_ctx;
-static DEFINE_MUTEX(ipa_lnx_ctx_mutex);
 
 struct wlan_intf_mode_cnt {
 	u8 ap_cnt;
@@ -326,7 +325,6 @@ static int ipa_get_generic_stats(unsigned long arg)
 				uint64_t)holb_mon_stats_ptr + sizeof(struct holb_monitor_stats));
 		}
 	}
-
 	if(copy_to_user((void __user *)arg,
 		(u8 *)generic_stats,
 		alloc_size)) {
@@ -1554,7 +1552,6 @@ static int ipa_stats_get_alloc_info(unsigned long arg)
 
 	if (copy_from_user(&ipa_lnx_agent_ctx, u64_to_user_ptr((u64) arg),
 		sizeof(struct ipa_lnx_stats_spearhead_ctx))) {
-		memset(&ipa_lnx_agent_ctx, 0, sizeof(ipa_lnx_agent_ctx));
 		IPA_STATS_ERR("copy from user failed");
 		return -EFAULT;
 	}
@@ -1799,7 +1796,6 @@ static long ipa_lnx_stats_ioctl(struct file *filp,
 		return -EPERM;
 	}
 
-	mutex_lock(&ipa_lnx_ctx_mutex);
 	switch (cmd) {
 	case IPA_LNX_IOC_GET_ALLOC_INFO:
 		retval = ipa_stats_get_alloc_info(arg);
@@ -1845,7 +1841,6 @@ static long ipa_lnx_stats_ioctl(struct file *filp,
 				const void __user *)arg, sizeof(struct ipa_lnx_consolidated_stats));
 		if (IS_ERR(consolidated_stats)) {
 			IPA_STATS_ERR("copy from user failed");
-			mutex_unlock(&ipa_lnx_ctx_mutex);
 			return -ENOMEM;
 		}
 
@@ -1904,7 +1899,6 @@ static long ipa_lnx_stats_ioctl(struct file *filp,
 	default:
 		retval = -ENOTTY;
 	}
-	mutex_unlock(&ipa_lnx_ctx_mutex);
 	return retval;
 }
 
@@ -1979,7 +1973,6 @@ int ipa_spearhead_stats_init()
 		return -1;
 	}
 	memset(&poll_pack_and_cred_info, 0, sizeof(poll_pack_and_cred_info));
-	memset(&ipa_lnx_agent_ctx, 0, sizeof(ipa_lnx_agent_ctx));
 	IPA_STATS_ERR("IPA_LNX_STATS_IOCTL init success\n");
 
 	return 0;

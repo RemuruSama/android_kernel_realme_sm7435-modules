@@ -1225,6 +1225,7 @@ struct ipa3_sys_context {
 	struct work_struct repl_work;
 	void (*repl_hdlr)(struct ipa3_sys_context *sys);
 	struct ipa3_repl_ctx *repl;
+	struct ipa3_page_repl_ctx *page_recycle_repl;
 	u32 pkt_sent;
 	struct napi_struct *napi_obj;
 	struct list_head pending_pkts[GSI_VEID_MAX];
@@ -1243,6 +1244,8 @@ struct ipa3_sys_context {
 	u32 page_order;
 	bool ext_ioctl_v2;
 	bool common_buff_pool;
+	struct ipa3_sys_context *common_sys;
+	struct tasklet_struct tasklet_find_freepage;
 	atomic_t page_avilable;
 	u32 napi_sort_page_thrshld_cnt;
 
@@ -1258,13 +1261,10 @@ struct ipa3_sys_context {
 	struct workqueue_struct *repl_wq;
 	struct ipa3_status_stats *status_stat;
 	u32 pm_hdl;
-	struct ipa3_page_repl_ctx *page_recycle_repl;
 	struct workqueue_struct *freepage_wq;
 	unsigned int napi_sch_cnt;
 	unsigned int napi_comp_cnt;
 	struct delayed_work freepage_work;
-	struct tasklet_struct tasklet_find_freepage;
-	struct ipa3_sys_context *common_sys;
 	/* ordering is important - other immutable fields go below */
 };
 
@@ -2560,8 +2560,8 @@ struct ipa3_context {
 	struct ipa3_page_recycle_stats prev_low_lat_data_recycle_stats;
 	struct mutex recycle_stats_collection_lock;
 	struct mutex ssr_lock;
-	bool gfp_no_retry;
 	u32 ipa_smem_size;
+	bool gfp_no_retry;
 };
 
 struct ipa3_plat_drv_res {
