@@ -1,3 +1,4 @@
+DATARMNET_CORE_PATH ?= datarmnet/core
 #By default build for CLD
 RMNET_PERF_TETHER_SELECT := CONFIG_RMNET_PERF_TETHER=m
 KBUILD_OPTIONS += $(RMNET_PERF_TETHER_SELECT)
@@ -7,7 +8,7 @@ KBUILD_EXTRA_SYMBOLS := $(M)/../../$(DATARMNET_CORE_PATH)/Module.symvers
 M ?= $(shell pwd)
 
 all:
-	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules $(KBUILD_OPTIONS) $(KBUILD_EXTRA_SYMBOLS)
+	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules $(KBUILD_OPTIONS) KBUILD_EXTRA_SYMBOLS="$(KBUILD_EXTRA_SYMBOLS)"
 
 modules_install:
 	$(MAKE) INSTALL_MOD_STRIP=1 -C $(KERNEL_SRC) M=$(M) modules_install

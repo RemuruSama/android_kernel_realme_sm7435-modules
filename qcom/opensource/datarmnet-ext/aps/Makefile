@@ -1,3 +1,4 @@
+DATARMNET_CORE_PATH ?= datarmnet/core
 #By default build for CLD
 RMNET_APS_SELECT := CONFIG_RMNET_APS=m
 KBUILD_OPTIONS += $(RMNET_APS_SELECT)
