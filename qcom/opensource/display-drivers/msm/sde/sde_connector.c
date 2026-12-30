@@ -386,7 +386,7 @@ done:
 
 static int sde_backlight_device_get_brightness(struct backlight_device *bd)
 {
-	return 0;
+	return bd ? bd->props.brightness : 0;
 }
 
 static const struct backlight_ops sde_backlight_device_ops = {
