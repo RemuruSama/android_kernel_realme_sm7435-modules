@@ -30,11 +30,11 @@ KBUILD_OPTIONS += $(WLAN_SELECT)
 KBUILD_OPTIONS += $(KBUILD_EXTRA) # Extra config if any
 endif
 
-KBUILD_EXTRA_SYMBOLS += $(KERNEL_SRC)/../sm7435-modules/oplus/kernel/wifi/oplus_wificapcenter/Module.symvers
+KBUILD_EXTRA_SYMBOLS += $(M)/../../../../oplus/kernel/wifi/oplus_wificapcenter/Module.symvers
 #endif
 
 all:
-	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules $(KBUILD_OPTIONS)
+	$(MAKE) -C $(KERNEL_SRC) M=$(M) modules $(KBUILD_OPTIONS) KBUILD_EXTRA_SYMBOLS="$(KBUILD_EXTRA_SYMBOLS)"
 
 modules_install:
 	$(MAKE) INSTALL_MOD_STRIP=1 M=$(M) -C $(KERNEL_SRC) modules_install
