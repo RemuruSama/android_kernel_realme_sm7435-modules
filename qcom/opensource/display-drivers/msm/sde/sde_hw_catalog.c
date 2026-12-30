@@ -5310,6 +5310,9 @@ static int _sde_hardware_pre_caps(struct sde_mdss_cfg *sde_cfg, uint32_t hw_rev)
 		sde_cfg->demura_supported[SSPP_DMA1][0] = 0;
 		sde_cfg->demura_supported[SSPP_DMA1][1] = 1;
 	} else if (IS_PARROT_TARGET(hw_rev)) {
+		sde_cfg->has_hdr = true;
+		sde_cfg->has_hdr_plus = true;
+		sde_cfg->has_vig_p010 = true;
 		sde_cfg->has_dedicated_cwb_support = true;
 		sde_cfg->has_cwb_dither = true;
 		sde_cfg->has_cwb_crop = true;
