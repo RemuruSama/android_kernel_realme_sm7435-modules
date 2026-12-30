@@ -224,6 +224,9 @@ ssize_t oplus_ofp_set_dimlayer_hbm_attr(struct kobject *obj,
 	struct kobj_attribute *attr, const char *buf, size_t count);
 ssize_t oplus_ofp_get_dimlayer_hbm_attr(struct kobject *obj,
 	struct kobj_attribute *attr, char *buf);
+/* fp_state */
+ssize_t oplus_ofp_get_fp_state_attr(struct kobject *obj, struct kobj_attribute *attr, char *buf);
+
 /* notify_fppress */
 int oplus_ofp_notify_fp_press(void *buf);
 ssize_t oplus_ofp_notify_fp_press_attr(struct kobject *obj,

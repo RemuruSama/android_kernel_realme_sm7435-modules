@@ -2291,6 +2291,18 @@ static int oplus_ofp_aod_off_set(void)
  then display driver send aod off cmds immediately and vsync change to 120hz/90hz,
  so that press icon layer can sent down faster
 */
+extern struct kobject *oplus_display_kobj;
+static int op_fp_state_x = 0;
+static int op_fp_state_y = 0;
+static int op_fp_state_val = 0;
+
+ssize_t oplus_ofp_get_fp_state_attr(struct kobject *obj,
+		struct kobj_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%d,%d,%d\n",
+			op_fp_state_x, op_fp_state_y, op_fp_state_val);
+}
+
 int oplus_ofp_touchpanel_event_notifier_call(struct notifier_block *nb, unsigned long action, void *data)
 {
 	struct touchpanel_event *tp_event = (struct touchpanel_event *)data;
@@ -2307,6 +2319,13 @@ int oplus_ofp_touchpanel_event_notifier_call(struct notifier_block *nb, unsigned
 	if (tp_event) {
 		if (action == EVENT_ACTION_FOR_FINGPRINT) {
 			OFP_DEBUG("EVENT_ACTION_FOR_FINGPRINT\n");
+
+			op_fp_state_x = tp_event->x;
+			op_fp_state_y = tp_event->y;
+			op_fp_state_val = tp_event->touch_state ? 1 : 0;
+			if (oplus_display_kobj) {
+				sysfs_notify(oplus_display_kobj, NULL, "fp_state");
+			}
 
 			if (tp_event->touch_state == 1) {
 				OFP_INFO("tp touchdown\n");
