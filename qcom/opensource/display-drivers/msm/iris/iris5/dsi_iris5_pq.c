@@ -43,6 +43,7 @@ static u32 iris_sdr2hdr_lutyctl = 0xFFFF0000;
 static bool iris_gamut_valid;
 
 #ifndef MIN
+#undef MIN
 #define  MIN(x, y) (((x) < (y)) ? (x) : (y))
 #endif
 

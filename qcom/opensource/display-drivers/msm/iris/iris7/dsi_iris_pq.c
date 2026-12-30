@@ -49,6 +49,7 @@ static uint32_t lce_sel_restore;
 static bool dpp_precsc_enable;
 
 #ifndef MIN
+#undef MIN
 #define  MIN(x, y) (((x) < (y)) ? (x) : (y))
 #endif
 
