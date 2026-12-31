@@ -361,7 +361,7 @@ static void aw8692x_play_go(struct aw_haptic *aw_haptic, bool flag)
 	uint8_t go_on = AW8692X_BIT_PLAYCFG4_GO_ON;
 	uint8_t stop_on = AW8692X_BIT_PLAYCFG4_STOP_ON;
 
-	aw_dev_info("%s: enter, flag = %d\n", __func__, flag);
+	aw_dev_dbg("%s: enter, flag = %d\n", __func__, flag);
 	if (flag)
 		i2c_w_bytes(aw_haptic, AW8692X_REG_PLAYCFG4, &go_on,
 			    AW_I2C_BYTE_ONE);
@@ -380,7 +380,7 @@ static int aw8692x_wait_enter_standby(struct aw_haptic *aw_haptic,
 	while (i) {
 		reg_val = aw8692x_get_glb_state(aw_haptic);
 		if (reg_val == AW8692X_BIT_GLBRD5_STATE_STANDBY) {
-			aw_dev_info("%s: entered standby!\n",
+			aw_dev_dbg("%s: entered standby!\n",
 				    __func__);
 			return 0;
 		}
@@ -398,14 +398,14 @@ static void aw8692x_bst_mode_config(struct aw_haptic *aw_haptic, uint8_t mode)
 	aw_dev_dbg("%s: enter!\n", __func__);
 	switch (mode) {
 	case AW_BST_BOOST_MODE:
-		aw_dev_info("%s: haptic bst mode = bst\n",
+		aw_dev_dbg("%s: haptic bst mode = bst\n",
 			    __func__);
 		i2c_w_bits(aw_haptic, AW8692X_REG_PLAYCFG1,
 			   AW8692X_BIT_PLAYCFG1_BST_MODE_MASK,
 			   AW8692X_BIT_PLAYCFG1_BST_MODE);
 		break;
 	case AW_BST_BYPASS_MODE:
-		aw_dev_info("%s: haptic bst mode = bypass\n",
+		aw_dev_dbg("%s: haptic bst mode = bypass\n",
 			    __func__);
 		i2c_w_bits(aw_haptic, AW8692X_REG_PLAYCFG1,
 			   AW8692X_BIT_PLAYCFG1_BST_MODE_MASK,
@@ -454,7 +454,7 @@ static void aw8692x_play_mode(struct aw_haptic *aw_haptic, uint8_t play_mode)
 		//aw8692x_bst_mode_config(aw_haptic, AW_BST_BYPASS_MODE);
 		break;
 	case AW_RTP_MODE:
-		aw_dev_info("%s: enter rtp mode\n", __func__);
+		aw_dev_dbg("%s: enter rtp mode\n", __func__);
 		aw_haptic->play_mode = AW_RTP_MODE;
 		i2c_w_bits(aw_haptic, AW8692X_REG_PLAYCFG3,
 			   AW8692X_BIT_PLAYCFG3_PLAY_MODE_MASK,
@@ -538,7 +538,7 @@ static void aw8692x_upload_lra(struct aw_haptic *aw_haptic, uint32_t flag)
 			    AW_I2C_BYTE_ONE);
 		break;
 	case AW_OSC_CALI_LRA:
-		aw_dev_info("%s: write osc_cali_data to trim_lra = 0x%02X\n",
+		aw_dev_dbg("%s: write osc_cali_data to trim_lra = 0x%02X\n",
 			    __func__, aw_haptic->osc_cali_data);
 		cali_data = (char)aw_haptic->osc_cali_data &
 			    AW8692X_BIT_ANACFG20_TRIM_LRA;
