@@ -749,6 +749,9 @@ static void tp_gesture_handle(struct touchpanel_data *ts)
 			}
 			TP_INFO(ts->tp_index, "report gesture type=%u key=%u\n",
 				gesture_info_temp.gesture_type, gesture_key);
+			/* Hold a short wakeup source so userspace KeyHandler runs before re-suspend */
+			if (ts->tp_wakelock)
+				__pm_wakeup_event(ts->tp_wakelock, 1000);
 			input_report_key(ts->input_dev, gesture_key, 1);
 			input_sync(ts->input_dev);
 			input_report_key(ts->input_dev, gesture_key, 0);
