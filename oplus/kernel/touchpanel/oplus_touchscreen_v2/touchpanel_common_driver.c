@@ -741,8 +741,8 @@ static void tp_gesture_handle(struct touchpanel_data *ts)
 		}
 
 		{
-			/* Keep KEY_F4 for DT2W; emit LineageOS scancodes (246 + type) for other gestures */
-			unsigned int gesture_key = KEY_F4;
+			/* Emit KEY_WAKEUP for DT2W; LineageOS scancodes (246 + type) for other gestures */
+			unsigned int gesture_key = KEY_WAKEUP;
 			if (gesture_info_temp.gesture_type >= UP_VEE &&
 			    gesture_info_temp.gesture_type <= S_GESTURE) {
 				gesture_key = 246 + gesture_info_temp.gesture_type;
@@ -1829,7 +1829,7 @@ static int init_input_device(struct touchpanel_data *ts)
 
 	if (ts->black_gesture_support) {
 		unsigned int g;
-		set_bit(KEY_F4, ts->input_dev->keybit);
+		set_bit(KEY_WAKEUP, ts->input_dev->keybit);
 		for (g = UP_VEE; g <= S_GESTURE; g++) {
 			if (g == FINGER_PRINTDOWN || g == FRINGER_PRINTUP)
 				continue;
