@@ -740,9 +740,6 @@ static void tp_gesture_handle(struct touchpanel_data *ts)
 			}
 		}
 
-		/* Hold a short wakeup source so userspace handles wake before re-suspend */
-		if (ts->tp_wakelock)
-			__pm_wakeup_event(ts->tp_wakelock, 1000);
 		input_report_key(ts->input_dev, KEY_WAKEUP, 1);
 		input_sync(ts->input_dev);
 		input_report_key(ts->input_dev, KEY_WAKEUP, 0);
